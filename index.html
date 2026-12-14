@@ -33,7 +33,7 @@ button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line
 .counter .name small{display:block;font-weight:400;color:var(--mute);font-size:.8rem}
 .counter button{width:44px;height:44px;font-size:1.4rem;padding:0}
 .counter input{width:72px;text-align:center;font-size:1.3rem;font-weight:700;padding:8px}
-.c-sw{border-left:5px solid var(--sw)}.c-sa{border-left:5px solid var(--sa)}.c-rf{border-left:5px solid var(--rf)}.c-rw{border-left:5px solid #e08a00}.c-jt{border-left:5px solid #7a5cff}.c-sh{border-left:5px solid #00a3a3}
+.c-sw{border-left:5px solid var(--sw)}.c-sa{border-left:5px solid var(--sa)}.c-rf{border-left:5px solid var(--rf)}.c-rw{border-left:5px solid #e08a00}.c-jt{border-left:5px solid #7a5cff}.c-sh{border-left:5px solid #00a3a3}.c-sp{border-left:5px solid #0b7285}.c-in{border-left:5px solid #5c940d}
 .after{font-size:.85rem;color:var(--mute);margin:2px 0 0 15px;min-height:1.2em}
 .save{width:100%;margin-top:14px;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:12px}
 .stock{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -83,12 +83,28 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
     <select id="commune"><option>Annaba</option><option>El Bouni</option><option>Sidi Amar</option></select>
 
     <div class="counter c-sw">
-      <div class="name">EC<small>1 EC = 1 gift</small></div>
+      <div class="name" id="ecname">EC<small>1 EC = 1 gift</small></div>
       <button type="button" data-d="-1" data-t="sw" aria-label="EC minus">−</button>
       <input id="sw" type="number" min="0" value="0" inputmode="numeric">
       <button type="button" data-d="1" data-t="sw" aria-label="EC plus">+</button>
     </div>
     <div class="after" id="after"></div>
+    <div id="infbox" style="display:none">
+      <div class="counter c-in">
+        <div class="name">Informing<small>Horeca EC type</small></div>
+        <button type="button" data-d="-1" data-t="inf" aria-label="Informing minus">−</button>
+        <input id="inf" type="number" min="0" value="0" inputmode="numeric">
+        <button type="button" data-d="1" data-t="inf" aria-label="Informing plus">+</button>
+      </div>
+    </div>
+    <div id="swapbox" style="display:none">
+      <div class="counter c-sp">
+        <div class="name">Swap<small>Horeca EC type</small></div>
+        <button type="button" data-d="-1" data-t="swp" aria-label="Swap minus">−</button>
+        <input id="swp" type="number" min="0" value="0" inputmode="numeric">
+        <button type="button" data-d="1" data-t="swp" aria-label="Swap plus">+</button>
+      </div>
+    </div>
     <div class="counter c-sa">
       <div class="name">Stick sales<small>Individual sticks (tiges)</small></div>
       <button type="button" data-d="-1" data-t="sa" aria-label="Stick sales minus">−</button>
@@ -135,9 +151,12 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
 
   <h2>Totals</h2>
   <div class="box">
-    <div class="view" id="view"></div>
+    <label for="month">Month</label>
+    <select id="month"></select>
+    <div class="view" id="view" style="margin-top:10px"></div>
     <div class="totals" id="totals"></div>
     <div class="rate" id="rate"></div>
+    <div class="rate" id="objrate"></div>
     <div class="tools">
       <button id="copy" type="button">Copy report</button>
       <button id="csv" type="button">Download CSV</button>
@@ -149,12 +168,12 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
     <div class="status"><span id="status"></span><button id="refresh" type="button">Refresh</button></div>
     <div id="list"></div>
   </div>
-  <p class="rate" style="margin-top:28px">Version: report v5 (gifts left column)</p>
+  <p class="rate" style="margin-top:28px">Version: report v11 (horeca EC types)</p>
 </main>
 
 <script>
 // Paste your Google Apps Script web app link between the quotes to share results with everyone.
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwyZzZNG82uSjVuITD7-qTNCvwBUIMIGWKRrplnHXPpWNOn3JXPemUYvFBH8VnDShnnZA/exec";
+const SCRIPT_URL = "";
 
 const KEY = "daily-results", NAME = "daily-results-name", CHK = "daily-results-channel";
 const BA = "Kadri abdelatif", WILAYA = "Annaba";
@@ -162,7 +181,7 @@ const JTI = "daily-results-jti";
 const CH = ["POS", "Horeca"];
 // OBJ targets: POS is 20 EC before 17 Nov 2026 and 7 EC from that date. Horeca is 10 EC and capped at 100%.
 const target = (ch, date) => ch === "POS" ? (date >= "2026-11-17" ? 7 : 20) : ch === "Horeca" ? 10 : 0;
-const objPct = (ch, ec, date) => { const t = target(ch, date); if (!t) return null; const p = Math.round(ec / t * 100); return ch === "Horeca" ? Math.min(p, 100) : p; };
+const objPct = (ch, ec, date, swap) => { const t = target(ch, date); if (!t) return null; if (ch === "Horeca" && swap > 0) return 100; const p = Math.round(ec / t * 100); return ch === "Horeca" ? Math.min(p, 100) : p; };
 const objTxt = p => p === null ? "-" : p + "%";
 const shared = !!SCRIPT_URL;
 let rows = [], channel = "", view = "All";
@@ -176,6 +195,7 @@ const post = obj => fetch(SCRIPT_URL, {method: "POST", mode: "no-cors", headers:
 const entries = () => rows.filter(r => r.kind !== "stock" && r.kind !== "rstock" && r.kind !== "reward");
 
 $("date").value = today();
+let month = today().slice(0, 7);
 try { channel = localStorage.getItem(CHK) || ""; const c = localStorage.getItem("daily-results-commune"); if (c) $("commune").value = c; } catch (e) {}
 
 function stockInfo(ch, kind = "stock") {
@@ -196,7 +216,7 @@ async function sync() {
     const d = await (await fetch(SCRIPT_URL)).json();
     rows = d.map(x => ({id: String(x.id), date: String(x.date).slice(0, 10), name: x.name || "", place: x.place || "",
       sw: +x.sw || 0, sa: +x.sa || 0, rf: +x.rf || 0, notes: x.notes || "",
-      channel: x.channel || "", kind: x.kind || "", amount: +x.amount || 0, jti: +x.jti || 0, shoulder: +x.shoulder || 0}));
+      channel: x.channel || "", kind: x.kind || "", amount: +x.amount || 0, jti: +x.jti || 0, shoulder: +x.shoulder || 0, swap: +x.swap || 0, inform: +x.inform || 0}));
     setStatus("Updated " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}));
   } catch (e) { setStatus("Could not reach the sheet. Showing last data."); }
   render();
@@ -232,13 +252,15 @@ function updateAfter() {
   if (!channel) { el.textContent = ""; rl.textContent = ""; return; }
   const s = stockInfo(channel), r = stockInfo(channel, "rstock");
   if (!s) { el.textContent = `Set the ${channel} gift stock below first.`; el.style.color = ""; }
-  else { const left = s.left - num("sw"); el.textContent = `${channel} gifts left after this: ${left}`; el.style.color = left < 0 ? "var(--rf)" : ""; }
+  else { const left = s.left - num("sw") - (channel === "Horeca" ? num("swp") + num("inf") : 0); el.textContent = `${channel} gifts left after this: ${left}`; el.style.color = left < 0 ? "var(--rf)" : ""; }
   if (!r) { rl.textContent = `Set the ${channel} rewards stock below first.`; rl.style.color = ""; }
   else { const left = r.left - num("rw"); rl.textContent = `${channel} rewards left after this: ${left}`; rl.style.color = left < 0 ? "var(--rf)" : ""; }
 }
 
 function render() {
   document.querySelectorAll("#seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.ch === channel));
+  $("swapbox").style.display = $("infbox").style.display = channel === "Horeca" ? "" : "none";
+  $("ecname").childNodes[0].textContent = channel === "Horeca" ? "EC (normal)" : "EC";
   $("namelbl").textContent = channel === "Horeca" ? "Horeca name" : "POS name";
   [["stock", "gifts", "stock-gift"], ["rstock", "rewards", "stock-reward"]].forEach(([k, lab, box]) => {
     $(box).innerHTML = CH.map(ch => {
@@ -252,20 +274,32 @@ function render() {
   });
   $("view").innerHTML = ["All", ...CH].map(v => `<button type="button" data-view="${v}" aria-pressed="${v === view}">${v}</button>`).join("");
 
-  const vis = entries().filter(r => view === "All" || r.channel === view);
+  const months = [...new Set([today().slice(0, 7), ...entries().map(r => r.date.slice(0, 7))])].sort().reverse();
+  const mhtml = `<option value="all">All months</option>` + months.map(m => `<option value="${m}">${new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString("en", {month: "long", year: "numeric"})}</option>`).join("");
+  if ($("month").dataset.sig !== mhtml) { $("month").innerHTML = mhtml; $("month").dataset.sig = mhtml; }
+  $("month").value = month;
+  const vis = entries().filter(r => (view === "All" || r.channel === view) && (month === "all" || r.date.startsWith(month)));
   const sum = k => vis.reduce((a, r) => a + r[k], 0);
   const sw = sum("sw"), sa = sum("sa"), rf = sum("rf");
   $("totals").innerHTML = `<div><b>${sw}</b><span>EC</span></div><div><b>${sa}</b><span>Stick sales</span></div><div><b>${rf}</b><span>Refused</span></div><div><b>${sw + rf}</b><span>QC</span></div>`;
   $("rate").textContent = sw + rf ? `EC rate: ${Math.round(sw / (sw + rf) * 100)}% (EC ÷ QC)` : "";
   const sorted = [...vis].sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
-  const ov = sorted.map(r => objPct(r.channel, r.sw, r.date)).filter(p => p !== null);
-  const oavg = ov.length ? Math.round(ov.reduce((a, b) => a + b, 0) / ov.length) : null;
+  const ov = sorted.map(r => objPct(r.channel, r.sw, r.date, r.swap)).filter(p => p !== null);
+  const oavg = view !== "All" && ov.length ? Math.round(ov.reduce((a, b) => a + b, 0) / ov.length) : null;
+  $("objrate").innerHTML = CH.map(ch => {
+    const w = vis.filter(r => r.channel === ch);
+    if (!w.length) return "";
+    const t = w.reduce((a, r) => a + target(ch, r.date), 0);
+    const a = w.reduce((x, r) => x + (ch === "Horeca" ? (r.swap > 0 ? target(ch, r.date) : Math.min(r.sw, target(ch, r.date))) : r.sw), 0);
+    const av = Math.round(w.reduce((x, r) => x + objPct(ch, r.sw, r.date, r.swap), 0) / w.length);
+    return `<div>${ch} OBJ: <b>${Math.round(a / t * 100)}%</b> (${a} of ${t} EC) · average ${av}%</div>`;
+  }).join("");
   $("list").innerHTML = sorted.length ? `<div class="wrap"><table>
     <thead><tr><th>Date</th><th>Channel</th><th>POS / Horeca</th><th>Notes</th><th>EC</th><th>Sticks</th><th>Refused</th><th>QC</th><th>OBJ</th><th>Gifts left</th><th>Reward</th><th>Rewards left</th><th></th></tr></thead>
     <tbody>${sorted.map(r => `<tr><td class="lane-${r.channel}">${r.date}</td><td>${esc(r.channel) || "-"}</td><td>${esc(r.name) || "-"}</td>
       <td style="white-space:normal">${esc(r.notes) || "-"}</td>
-      <td class="sw">${r.sw}</td><td class="sa">${r.sa}</td><td class="rf">${r.rf}</td><td><b>${r.sw + r.rf}</b></td>
-      <td class="${objPct(r.channel, r.sw, r.date) >= 100 ? "sw" : ""}"><b>${objTxt(objPct(r.channel, r.sw, r.date))}</b></td>
+      <td class="sw">${r.sw}${r.swap || r.inform ? `<small>incl. ${[r.swap && r.swap + " swap", r.inform && r.inform + " informing"].filter(Boolean).join(", ")}</small>` : ""}</td><td class="sa">${r.sa}</td><td class="rf">${r.rf}</td><td><b>${r.sw + r.rf}</b></td>
+      <td class="${objPct(r.channel, r.sw, r.date, r.swap) >= 100 ? "sw" : ""}"><b>${objTxt(objPct(r.channel, r.sw, r.date, r.swap))}</b></td>
       <td><b>${giftLeftTxt(r)}</b></td><td class="${r.amount > 0 ? "sw" : ""}">${r.amount}</td><td><b>${leftTxt(r)}</b></td>
       <td><button data-del="${r.id}" aria-label="Delete entry">✕</button></td></tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="4">Total</td><td>${sw}</td><td>${sa}</td><td>${rf}</td><td>${sw + rf}</td><td>${objTxt(oavg)}</td><td></td><td>${sum("amount")}</td><td></td><td></td></tr></tfoot>
@@ -297,22 +331,25 @@ document.addEventListener("click", async e => {
 });
 $("sw").addEventListener("input", updateAfter);
 $("rw").addEventListener("input", updateAfter);
+$("swp").addEventListener("input", updateAfter);
+$("inf").addEventListener("input", updateAfter);
 $("commune").addEventListener("change", () => { try { localStorage.setItem("daily-results-commune", $("commune").value); } catch (e) {} });
 
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
   if (!channel) { $("chmsg").textContent = "Choose POS or Horeca first."; $("seg").scrollIntoView({block: "center"}); return; }
-  const s = stockInfo(channel), ec = num("sw");
+  const s = stockInfo(channel), swp = channel === "Horeca" ? num("swp") : 0, inf = channel === "Horeca" ? num("inf") : 0, ec = num("sw") + swp + inf;
   const rs = stockInfo(channel, "rstock"), rw = num("rw");
   if (s && ec > s.left && !confirm(`Only ${s.left} ${channel} gifts left but EC is ${ec}. Save anyway?`)) return;
   if (rs && rw > rs.left && !confirm(`Only ${rs.left} ${channel} rewards left but you entered ${rw}. Save anyway?`)) return;
   const name = $("name").value.trim();
   const row = {id: String(Date.now()), date: $("date").value, name, place: $("commune").value,
-    sw: ec, sa: num("sa"), rf: num("rf"), notes: $("notes").value.trim(), channel, kind: "", amount: rw, jti: num("jti"), shoulder: num("shd")};
-  ["sw", "sa", "rf", "rw", "jti", "shd"].forEach(i => $(i).value = 0); $("notes").value = ""; $("name").value = "";
+    sw: ec, sa: num("sa"), rf: num("rf"), notes: $("notes").value.trim(), channel, kind: "", amount: rw, jti: num("jti"), shoulder: num("shd"), swap: swp, inform: inf};
+  ["sw", "sa", "rf", "rw", "jti", "shd", "swp", "inf"].forEach(i => $(i).value = 0); $("notes").value = ""; $("name").value = "";
   await addRow(row);
 });
 
+$("month").addEventListener("change", e => { month = e.target.value; render(); });
 $("refresh").addEventListener("click", sync);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
 setInterval(() => { if (!document.hidden) sync(); }, 60000);
@@ -346,7 +383,7 @@ $("copy").addEventListener("click", async () => {
 $("csv").addEventListener("click", () => {
   const q = s => `"${String(s).replace(/"/g, '""')}"`;
   const lines = ["Date,Channel,POS / Horeca name,Location,EC,Stick sales,Refused,QC,OBJ,Rewards,Notes"]
-    .concat(entries().map(r => [r.date, r.channel, q(r.name), q(r.place), r.sw, r.sa, r.rf, r.sw + r.rf, objTxt(objPct(r.channel, r.sw, r.date)), r.amount, q(r.notes)].join(",")));
+    .concat(entries().map(r => [r.date, r.channel, q(r.name), q(r.place), r.sw, r.sa, r.rf, r.sw + r.rf, objTxt(objPct(r.channel, r.sw, r.date, r.swap)), r.amount, q(r.notes)].join(",")));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], {type: "text/csv"}));
   a.download = "daily-results.csv"; a.click();
