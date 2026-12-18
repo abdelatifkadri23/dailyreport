@@ -168,12 +168,12 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
     <div class="status"><span id="status"></span><button id="refresh" type="button">Refresh</button></div>
     <div id="list"></div>
   </div>
-  <p class="rate" style="margin-top:28px">Version: report v13 (swap = 100%)</p>
+  <p class="rate" style="margin-top:28px">Version: report v15 (EC tags)</p>
 </main>
 
 <script>
 // Paste your Google Apps Script web app link between the quotes to share results with everyone.
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwyZzZNG82uSjVuITD7-qTNCvwBUIMIGWKRrplnHXPpWNOn3JXPemUYvFBH8VnDShnnZA/exec";
+const SCRIPT_URL = "";
 
 const KEY = "daily-results", NAME = "daily-results-name", CHK = "daily-results-channel";
 const BA = "Kadri abdelatif", WILAYA = "Annaba";
@@ -193,7 +193,16 @@ const setStatus = t => $("status").textContent = t;
 const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) {} };
 const post = obj => fetch(SCRIPT_URL, {method: "POST", mode: "no-cors", headers: {"Content-Type": "text/plain"}, body: JSON.stringify(obj)});
-const entries = () => rows.filter(r => r.kind !== "stock" && r.kind !== "rstock" && r.kind !== "reward");
+const entries = () => rows.filter(r => r.kind !== "stock" && r.kind !== "rstock" && r.kind !== "reward" && r.kind !== "decharge");
+const ecTag = r => {
+  if (r.channel !== "Horeca") return "";
+  const sp = isSwap(r), t = [];
+  if (r.sw - (r.swap || 0) - (r.inform || 0) > 0 && !(sp && !r.swap)) t.push("swc");
+  if (sp) t.push("swp");
+  if (r.inform > 0) t.push("inf");
+  return t.join("+");
+};
+const isDch = id => rows.some(r => r.kind === "decharge" && r.name === String(id));
 
 $("date").value = today();
 let month = today().slice(0, 7);
@@ -296,14 +305,15 @@ function render() {
     return `<div>${ch} OBJ: <b>${Math.round(a / t * 100)}%</b> (${a} of ${t} EC) · average ${av}%</div>`;
   }).join("");
   $("list").innerHTML = sorted.length ? `<div class="wrap"><table>
-    <thead><tr><th>Date</th><th>Channel</th><th>POS / Horeca</th><th>Notes</th><th>EC</th><th>Sticks</th><th>Refused</th><th>QC</th><th>OBJ</th><th>Gifts left</th><th>Reward</th><th>Rewards left</th><th></th></tr></thead>
+    <thead><tr><th>Date</th><th>Channel</th><th>POS / Horeca</th><th>Notes</th><th>EC</th><th>Sticks</th><th>Refused</th><th>QC</th><th>OBJ</th><th>Gifts left</th><th>Reward</th><th>Rewards left</th><th></th><th>Decharge</th></tr></thead>
     <tbody>${sorted.map(r => `<tr><td class="lane-${r.channel}">${r.date}</td><td>${esc(r.channel) || "-"}</td><td>${esc(r.name) || "-"}</td>
       <td style="white-space:normal">${esc(r.notes) || "-"}</td>
-      <td class="sw">${r.sw}${r.swap || r.inform || r.kind === "swap" ? `<small>incl. ${[(r.swap || r.kind === "swap") && (r.swap ? r.swap + " swap" : "swap"), r.inform && r.inform + " informing"].filter(Boolean).join(", ")}</small>` : ""}</td><td class="sa">${r.sa}</td><td class="rf">${r.rf}</td><td><b>${r.sw + r.rf}</b></td>
+      <td class="sw">${r.sw}${ecTag(r) ? `<small>${ecTag(r)}</small>` : ""}</td><td class="sa">${r.sa}</td><td class="rf">${r.rf}</td><td><b>${r.sw + r.rf}</b></td>
       <td class="${objPct(r.channel, r.sw, r.date, isSwap(r)) >= 100 ? "sw" : ""}"><b>${objTxt(objPct(r.channel, r.sw, r.date, isSwap(r)))}</b></td>
       <td><b>${giftLeftTxt(r)}</b></td><td class="${r.amount > 0 ? "sw" : ""}">${r.amount}</td><td><b>${leftTxt(r)}</b></td>
-      <td><button data-del="${r.id}" aria-label="Delete entry">✕</button></td></tr>`).join("")}</tbody>
-    <tfoot><tr><td colspan="4">Total</td><td>${sw}</td><td>${sa}</td><td>${rf}</td><td>${sw + rf}</td><td>${objTxt(oavg)}</td><td></td><td>${sum("amount")}</td><td></td><td></td></tr></tfoot>
+      <td><button data-del="${r.id}" aria-label="Delete entry">✕</button></td>
+      <td><button data-dch="${r.id}" aria-label="Toggle decharge">${isDch(r.id) ? "✅" : "❎"}</button></td></tr>`).join("")}</tbody>
+    <tfoot><tr><td colspan="4">Total</td><td>${sw}</td><td>${sa}</td><td>${rf}</td><td>${sw + rf}</td><td>${objTxt(oavg)}</td><td></td><td>${sum("amount")}</td><td></td><td></td><td>${vis.filter(r => isDch(r.id)).length}/${vis.length}</td></tr></tfoot>
     </table></div>` : `<div class="empty">No results yet. Fill the form above and save.</div>`;
   updateAfter();
 }
@@ -324,8 +334,18 @@ document.addEventListener("click", async e => {
     await addRow({id: String(Date.now()), date: today(), name: $("name").value.trim(), place: "", sw: 0, sa: 0, rf: 0,
       notes: "", channel: ch, kind: k, amount: v});
   }
+  if (b.dataset.dch) {
+    const id = b.dataset.dch, old = rows.find(r => r.kind === "decharge" && r.name === id);
+    if (old) {
+      rows = rows.filter(r => r !== old); render();
+      if (shared) { try { await post({action: "delete", id: old.id}); } catch (err) {} setTimeout(sync, 1500); }
+      else saveLocal();
+    } else {
+      await addRow({id: String(Date.now()), date: today(), name: id, place: "", sw: 0, sa: 0, rf: 0, notes: "", channel: "", kind: "decharge", amount: 1});
+    }
+  }
   if (b.dataset.del && confirm("Delete this entry?")) {
-    rows = rows.filter(r => r.id != b.dataset.del); render();
+    rows = rows.filter(r => r.id != b.dataset.del && !(r.kind === "decharge" && r.name === b.dataset.del)); render();
     if (shared) { try { await post({action: "delete", id: b.dataset.del}); } catch (err) {} setTimeout(sync, 1500); }
     else saveLocal();
   }
