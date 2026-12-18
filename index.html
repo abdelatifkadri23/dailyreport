@@ -55,7 +55,7 @@ button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line
 .wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
 th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
-th:nth-child(-n+4),td:nth-child(-n+4){text-align:left}
+th:nth-child(-n+5),td:nth-child(-n+5){text-align:left}
 th{color:var(--mute);font-weight:600;font-size:.8rem}
 tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--ink)}
 td.sw{color:var(--sw);font-weight:600}td.sa{color:var(--sa);font-weight:600}td.rf{color:var(--rf);font-weight:600}
@@ -168,12 +168,12 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
     <div class="status"><span id="status"></span><button id="refresh" type="button">Refresh</button></div>
     <div id="list"></div>
   </div>
-  <p class="rate" style="margin-top:28px">Version: report v17 (red cross)</p>
+  <p class="rate" style="margin-top:28px">Version: report v18 (decharge left)</p>
 </main>
 
 <script>
 // Paste your Google Apps Script web app link between the quotes to share results with everyone.
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwyZzZNG82uSjVuITD7-qTNCvwBUIMIGWKRrplnHXPpWNOn3JXPemUYvFBH8VnDShnnZA/exec";
+const SCRIPT_URL = "";
 
 const KEY = "daily-results", NAME = "daily-results-name", CHK = "daily-results-channel";
 const BA = "Kadri abdelatif", WILAYA = "Annaba";
@@ -196,7 +196,7 @@ const post = obj => fetch(SCRIPT_URL, {method: "POST", mode: "no-cors", headers:
 const entries = () => rows.filter(r => r.kind !== "stock" && r.kind !== "rstock" && r.kind !== "reward" && r.kind !== "decharge");
 const ecTag = r => {
   if (r.channel !== "Horeca") return "";
-  if (/^(swc|swp|inf)(\+(swc|swp|inf))*$/.test(r.kind || "")) return r.kind;
+  if (/^(t_)?(swc|swp|inf)(\+(swc|swp|inf))*$/.test(r.kind || "")) return r.kind.replace("t_", "");
   const sp = isSwap(r), t = [];
   if (r.sw - (r.swap || 0) - (r.inform || 0) > 0 && !(sp && !r.swap)) t.push("swc");
   if (sp) t.push("swp");
@@ -225,7 +225,7 @@ async function sync() {
   setStatus("Updating...");
   try {
     const d = await (await fetch(SCRIPT_URL)).json();
-    rows = d.map(x => ({id: String(x.id), date: String(x.date).slice(0, 10), name: x.name || "", place: x.place || "",
+    rows = d.map(x => ({id: String(x.id), date: String(x.date).slice(0, 10), name: String(x.name ?? ""), place: String(x.place ?? ""),
       sw: +x.sw || 0, sa: +x.sa || 0, rf: +x.rf || 0, notes: x.notes || "",
       channel: x.channel || "", kind: x.kind || "", amount: +x.amount || 0, jti: +x.jti || 0, shoulder: +x.shoulder || 0, swap: +x.swap || 0, inform: +x.inform || 0}));
     setStatus("Updated " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}));
@@ -306,15 +306,14 @@ function render() {
     return `<div>${ch} OBJ: <b>${Math.round(a / t * 100)}%</b> (${a} of ${t} EC) · average ${av}%</div>`;
   }).join("");
   $("list").innerHTML = sorted.length ? `<div class="wrap"><table>
-    <thead><tr><th>Date</th><th>Channel</th><th>POS / Horeca</th><th>Notes</th><th>EC</th><th>Sticks</th><th>Refused</th><th>QC</th><th>OBJ</th><th>Gifts left</th><th>Reward</th><th>Rewards left</th><th></th><th>Decharge</th></tr></thead>
-    <tbody>${sorted.map(r => `<tr><td class="lane-${r.channel}">${r.date}</td><td>${esc(r.channel) || "-"}</td><td>${esc(r.name) || "-"}</td>
+    <thead><tr><th>Decharge</th><th>Date</th><th>Channel</th><th>POS / Horeca</th><th>Notes</th><th>EC</th><th>Sticks</th><th>Refused</th><th>QC</th><th>OBJ</th><th>Gifts left</th><th>Reward</th><th>Rewards left</th><th></th></tr></thead>
+    <tbody>${sorted.map(r => `<tr><td class="lane-${r.channel}"><button data-dch="${r.id}" aria-label="Toggle decharge">${isDch(r.id) ? "✅" : "❌"}</button></td><td>${r.date}</td><td>${esc(r.channel) || "-"}</td><td>${esc(r.name) || "-"}</td>
       <td style="white-space:normal">${esc(r.notes) || "-"}</td>
       <td class="sw">${r.sw}${ecTag(r) ? `<small>${ecTag(r)}</small>` : ""}</td><td class="sa">${r.sa}</td><td class="rf">${r.rf}</td><td><b>${r.sw + r.rf}</b></td>
       <td class="${objPct(r.channel, r.sw, r.date, isSwap(r)) >= 100 ? "sw" : ""}"><b>${objTxt(objPct(r.channel, r.sw, r.date, isSwap(r)))}</b></td>
       <td><b>${giftLeftTxt(r)}</b></td><td class="${r.amount > 0 ? "sw" : ""}">${r.amount}</td><td><b>${leftTxt(r)}</b></td>
-      <td><button data-del="${r.id}" aria-label="Delete entry">✕</button></td>
-      <td><button data-dch="${r.id}" aria-label="Toggle decharge">${isDch(r.id) ? "✅" : "❌"}</button></td></tr>`).join("")}</tbody>
-    <tfoot><tr><td colspan="4">Total</td><td>${sw}</td><td>${sa}</td><td>${rf}</td><td>${sw + rf}</td><td>${objTxt(oavg)}</td><td></td><td>${sum("amount")}</td><td></td><td></td><td>${vis.filter(r => isDch(r.id)).length}/${vis.length}</td></tr></tfoot>
+      <td><button data-del="${r.id}" aria-label="Delete entry">✕</button></td></tr>`).join("")}</tbody>
+    <tfoot><tr><td>${vis.filter(r => isDch(r.id)).length}/${vis.length}</td><td colspan="4">Total</td><td>${sw}</td><td>${sa}</td><td>${rf}</td><td>${sw + rf}</td><td>${objTxt(oavg)}</td><td></td><td>${sum("amount")}</td><td></td><td></td></tr></tfoot>
     </table></div>` : `<div class="empty">No results yet. Fill the form above and save.</div>`;
   updateAfter();
 }
@@ -366,7 +365,7 @@ $("f").addEventListener("submit", async e => {
   if (rs && rw > rs.left && !confirm(`Only ${rs.left} ${channel} rewards left but you entered ${rw}. Save anyway?`)) return;
   const name = $("name").value.trim();
   const row = {id: String(Date.now()), date: $("date").value, name, place: $("commune").value,
-    sw: ec, sa: num("sa"), rf: num("rf"), notes: $("notes").value.trim(), channel, kind: channel === "Horeca" ? [ec - swp - inf > 0 && "swc", swp > 0 && "swp", inf > 0 && "inf"].filter(Boolean).join("+") : "", amount: rw, jti: num("jti"), shoulder: num("shd"), swap: swp, inform: inf};
+    sw: ec, sa: num("sa"), rf: num("rf"), notes: $("notes").value.trim(), channel, kind: channel === "Horeca" ? "t_" + [ec - swp - inf > 0 && "swc", swp > 0 && "swp", inf > 0 && "inf"].filter(Boolean).join("+") : "", amount: rw, jti: num("jti"), shoulder: num("shd"), swap: swp, inform: inf};
   ["sw", "sa", "rf", "rw", "jti", "shd", "swp", "inf"].forEach(i => $(i).value = 0); $("notes").value = ""; $("name").value = "";
   await addRow(row);
 });
