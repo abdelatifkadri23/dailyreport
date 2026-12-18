@@ -168,7 +168,7 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
     <div class="status"><span id="status"></span><button id="refresh" type="button">Refresh</button></div>
     <div id="list"></div>
   </div>
-  <p class="rate" style="margin-top:28px">Version: report v16 (EC tags saved)</p>
+  <p class="rate" style="margin-top:28px">Version: report v17 (red cross)</p>
 </main>
 
 <script>
@@ -313,7 +313,7 @@ function render() {
       <td class="${objPct(r.channel, r.sw, r.date, isSwap(r)) >= 100 ? "sw" : ""}"><b>${objTxt(objPct(r.channel, r.sw, r.date, isSwap(r)))}</b></td>
       <td><b>${giftLeftTxt(r)}</b></td><td class="${r.amount > 0 ? "sw" : ""}">${r.amount}</td><td><b>${leftTxt(r)}</b></td>
       <td><button data-del="${r.id}" aria-label="Delete entry">✕</button></td>
-      <td><button data-dch="${r.id}" aria-label="Toggle decharge">${isDch(r.id) ? "✅" : "❎"}</button></td></tr>`).join("")}</tbody>
+      <td><button data-dch="${r.id}" aria-label="Toggle decharge">${isDch(r.id) ? "✅" : "❌"}</button></td></tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="4">Total</td><td>${sw}</td><td>${sa}</td><td>${rf}</td><td>${sw + rf}</td><td>${objTxt(oavg)}</td><td></td><td>${sum("amount")}</td><td></td><td></td><td>${vis.filter(r => isDch(r.id)).length}/${vis.length}</td></tr></tfoot>
     </table></div>` : `<div class="empty">No results yet. Fill the form above and save.</div>`;
   updateAfter();
