@@ -168,12 +168,12 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
     <div class="status"><span id="status"></span><button id="refresh" type="button">Refresh</button></div>
     <div id="list"></div>
   </div>
-  <p class="rate" style="margin-top:28px">Version: report v11 (horeca EC types)</p>
+  <p class="rate" style="margin-top:28px">Version: report v12 (switch label)</p>
 </main>
 
 <script>
 // Paste your Google Apps Script web app link between the quotes to share results with everyone.
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwyZzZNG82uSjVuITD7-qTNCvwBUIMIGWKRrplnHXPpWNOn3JXPemUYvFBH8VnDShnnZA/exec";
+const SCRIPT_URL = "";
 
 const KEY = "daily-results", NAME = "daily-results-name", CHK = "daily-results-channel";
 const BA = "Kadri abdelatif", WILAYA = "Annaba";
@@ -260,7 +260,7 @@ function updateAfter() {
 function render() {
   document.querySelectorAll("#seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.ch === channel));
   $("swapbox").style.display = $("infbox").style.display = channel === "Horeca" ? "" : "none";
-  $("ecname").childNodes[0].textContent = channel === "Horeca" ? "EC (normal)" : "EC";
+  $("ecname").childNodes[0].textContent = channel === "Horeca" ? "EC (Switch)" : "EC";
   $("namelbl").textContent = channel === "Horeca" ? "Horeca name" : "POS name";
   [["stock", "gifts", "stock-gift"], ["rstock", "rewards", "stock-reward"]].forEach(([k, lab, box]) => {
     $(box).innerHTML = CH.map(ch => {
