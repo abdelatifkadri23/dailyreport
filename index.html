@@ -168,12 +168,12 @@ td small{display:block;color:var(--mute);white-space:normal;font-size:.78rem}
     <div class="status"><span id="status"></span><button id="refresh" type="button">Refresh</button></div>
     <div id="list"></div>
   </div>
-  <p class="rate" style="margin-top:28px">Version: report v15 (EC tags)</p>
+  <p class="rate" style="margin-top:28px">Version: report v16 (EC tags saved)</p>
 </main>
 
 <script>
 // Paste your Google Apps Script web app link between the quotes to share results with everyone.
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwyZzZNG82uSjVuITD7-qTNCvwBUIMIGWKRrplnHXPpWNOn3JXPemUYvFBH8VnDShnnZA/exec";
+const SCRIPT_URL = "";
 
 const KEY = "daily-results", NAME = "daily-results-name", CHK = "daily-results-channel";
 const BA = "Kadri abdelatif", WILAYA = "Annaba";
@@ -181,7 +181,7 @@ const JTI = "daily-results-jti";
 const CH = ["POS", "Horeca"];
 // OBJ targets: POS is 20 EC before 17 Nov 2026 and 7 EC from that date. Horeca is 10 EC and capped at 100%.
 const target = (ch, date) => ch === "POS" ? (date >= "2026-11-17" ? 7 : 20) : ch === "Horeca" ? 10 : 0;
-const isSwap = r => r.swap > 0 || r.kind === "swap";
+const isSwap = r => r.swap > 0 || r.kind === "swap" || /swp/.test(r.kind || "");
 const objPct = (ch, ec, date, swap) => { const t = target(ch, date); if (!t) return null; if (ch === "Horeca" && swap) return 100; const p = Math.round(ec / t * 100); return ch === "Horeca" ? Math.min(p, 100) : p; };
 const objTxt = p => p === null ? "-" : p + "%";
 const shared = !!SCRIPT_URL;
@@ -196,6 +196,7 @@ const post = obj => fetch(SCRIPT_URL, {method: "POST", mode: "no-cors", headers:
 const entries = () => rows.filter(r => r.kind !== "stock" && r.kind !== "rstock" && r.kind !== "reward" && r.kind !== "decharge");
 const ecTag = r => {
   if (r.channel !== "Horeca") return "";
+  if (/^(swc|swp|inf)(\+(swc|swp|inf))*$/.test(r.kind || "")) return r.kind;
   const sp = isSwap(r), t = [];
   if (r.sw - (r.swap || 0) - (r.inform || 0) > 0 && !(sp && !r.swap)) t.push("swc");
   if (sp) t.push("swp");
@@ -365,7 +366,7 @@ $("f").addEventListener("submit", async e => {
   if (rs && rw > rs.left && !confirm(`Only ${rs.left} ${channel} rewards left but you entered ${rw}. Save anyway?`)) return;
   const name = $("name").value.trim();
   const row = {id: String(Date.now()), date: $("date").value, name, place: $("commune").value,
-    sw: ec, sa: num("sa"), rf: num("rf"), notes: $("notes").value.trim(), channel, kind: swp > 0 ? "swap" : "", amount: rw, jti: num("jti"), shoulder: num("shd"), swap: swp, inform: inf};
+    sw: ec, sa: num("sa"), rf: num("rf"), notes: $("notes").value.trim(), channel, kind: channel === "Horeca" ? [ec - swp - inf > 0 && "swc", swp > 0 && "swp", inf > 0 && "inf"].filter(Boolean).join("+") : "", amount: rw, jti: num("jti"), shoulder: num("shd"), swap: swp, inform: inf};
   ["sw", "sa", "rf", "rw", "jti", "shd", "swp", "inf"].forEach(i => $(i).value = 0); $("notes").value = ""; $("name").value = "";
   await addRow(row);
 });
